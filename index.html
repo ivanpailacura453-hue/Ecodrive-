@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1B4332">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ECOdrive">
+    <title>ECOdrive - Movemos tu mundo, cuidamos el planeta</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        eco: {
+                            bg: '#F4F7F5',
+                            dark: '#1B4332',
+                            forest: '#2D6A4F',
+                            leaf: '#52B788',
+                            lime: '#74C69D',
+                            soft: '#D8F3DC',
+                            mint: '#E9F5EE'
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(27, 67, 50, 0.08)',
+                        'card': '0 2px 12px rgba(0, 0, 0, 0.05)',
+                        'phone': '0 25px 65px -12px rgba(15, 35, 25, 0.35), 0 0 0 12px #1a1c1e, 0 0 0 14px #3c4043'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 15% 20%, #e8f3ec 0%, #f1f5f9 45%, #e2e8f0 100%);
+            overflow-x: hidden;
+        }
+
+        /* Ocultar barras de desplazamiento manteniendo funcionalidad */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Transiciones suaves de vistas */
+        .view-section {
+            animation: fadeSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Animación de pulso para unidad móvil en mapa */
+        @keyframes radarPulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(82, 183, 136, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 14px rgba(82, 183, 136, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(82, 183, 136, 0); }
+        }
+        .radar-dot {
+            animation: radarPulse 2s infinite;
+        }
+
+        /* Modo Pantalla Completa vs Modo Marco Móvil */
+        .phone-wrapper.presentation-mode {
+            width: 392px;
+            height: 824px;
+            border-radius: 48px;
+        }
+
+        .phone-wrapper.fullscreen-mode {
+            width: 100%;
+            max-width: 100%;
+            height: 100dvh;
+            border-radius: 0px;
+            box-shadow: none;
+        }
+
+        /* Detección automática de dispositivo móvil/tablet real */
+        @media (max-width: 768px) {
+            body {
+                background: #F4F7F5 !important;
+                padding: 0 !important;
+            }
+            .phone-wrapper.presentation-mode {
+                width: 100vw !important;
+                height: 100dvh !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+            }
+            #phoneNotchBar, #presentationControls {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-0 sm:p-4 relative select-none">
+
+    <!-- Controles flotantes discretos para la presentación (Fuera del teléfono) -->
+    <div id="presentationControls" class="fixed top-4 right-4 z-50 flex items-center gap-2 bg-white/90 backdrop-blur-md px-3 py-2 rounded-full shadow-lg border border-emerald-900/10 transition-all">
+        <span class="hidden md:inline-block text-xs font-semibold text-eco-dark px-2">Modo Presentación</span>
+        <button onclick="toggleDisplayMode()" id="btnToggleMode" class="flex items-center gap-1.5 bg-eco-dark hover:bg-eco-forest text-white text-xs font-medium px-3.5 py-1.5 rounded-full transition shadow-sm cursor-pointer">
+            <svg id="iconExpand" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+            <span id="textToggleMode">Pantalla Completa</span>
+        </button>
+    </div>
+
+    <!-- Contenedor Principal del Smartphone -->
+    <div id="phoneFrame" class="phone-wrapper presentation-mode bg-eco-bg shadow-phone relative flex flex-col overflow-hidden transition-all duration-300">
+        
+        <!-- Notch / Barra de estado superior realista (visible en modo marco móvil) -->
+        <div id="phoneNotchBar" class="w-full bg-eco-bg pt-2.5 pb-1 px-6 flex items-center justify-between text-[11px] font-semibold text-gray-800 shrink-0 z-30">
+            <span>19:30</span>
+            <!-- Isla / Notch -->
+            <div class="w-32 h-5 bg-[#1a1c1e] rounded-b-2xl mx-auto flex items-center justify-center gap-2 -mt-2.5">
+                <div class="w-10 h-1 bg-gray-700 rounded-full"></div>
+                <div class="w-2 h-2 rounded-full bg-emerald-950 border border-gray-700"></div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <!-- Señal -->
+                <svg class="w-3.5 h-3.5 text-gray-800" fill="currentColor" viewBox="0 0 24 24"><path d="M2 22h20V2z"/></svg>
+                <!-- Wifi -->
+                <svg class="w-3.5 h-3.5 text-gray-800" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3C7.79 3 3.7 4.41.38 7L12 21.5 23.62 7C20.3 4.41 16.21 3 12 3z"/></svg>
+                <!-- Batería -->
+                <div class="w-5 h-2.5 border border-gray-800 rounded-[3px] p-[1px] flex items-center">
+                    <div class="w-full h-full bg-eco-forest rounded-[1px]"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. ENCABEZADO FIJO DENTRO DEL TELÉFONO -->
+        <header class="bg-eco-bg px-5 pt-2 pb-3 shrink-0 z-20">
+            <div class="flex items-center justify-between">
+                <div class="w-8"></div> <!-- Espaciador para centrar el logo -->
+                <!-- Logo ECOdrive -->
+                <button onclick="navigateTo('inicio')" class="flex items-center gap-2 group focus:outline-none">
+                    <div class="text-2xl font-extrabold tracking-tight leading-none">
+                        <span class="text-eco-dark">ECO</span><span class="text-eco-leaf">drive</span>
+                    </div>
+                    <!-- Ícono Auto Ecológico con Hoja -->
+                    <div class="w-9 h-9 rounded-full border-2 border-eco-leaf bg-white flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+                        <svg class="w-5 h-5 text-eco-forest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/>
+                            <circle cx="7" cy="17" r="2"/>
+                            <path d="M9 17h6"/>
+                            <circle cx="17" cy="17" r="2"/>
+                            <path d="M14 4c2.5 0 4.5 1.5 5 4-2.5.5-4.5-.5-5-4z" fill="#52B788" stroke="#1B4332" stroke-width="1.3"/>
+                        </svg>
+                    </div>
+                </button>
+
+                <!-- Campana de Notificaciones Interactiva -->
+                <button onclick="openModal('modalNotificaciones')" class="relative p-2 rounded-full hover:bg-white transition focus:outline-none" aria-label="Notificaciones">
+                    <svg class="w-6 h-6 text-gray-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                    </svg>
+                    <span id="notifBadge" class="absolute top-2 right-2 w-2.5 h-2.5 bg-red-500 border-2 border-eco-bg rounded-full"></span>
+                </button>
+            </div>
+
+            <!-- Saludo personalizado -->
+            <div class="mt-2.5 flex items-center justify-between">
+                <p class="text-[19px] text-gray-800 tracking-tight">
+                    Hola, <span class="font-bold text-gray-900">Clemente Peña</span>
+                </p>
+                <span id="headerStepPill" class="hidden text-[11px] font-semibold bg-eco-soft text-eco-dark px-2.5 py-0.5 rounded-full">
+                    En Taller • 75%
+                </span>
+            </div>
+        </header>
+
+        <!-- ÁREA PRINCIPAL DESPLAZABLE (CONTENIDO DINÁMICO DE PANTALLAS) -->
+        <main id="mainContent" class="flex-1 overflow-y-auto no-scrollbar px-5 pb-4 space-y-4">
+            
+            <!-- ========================================== -->
+            <!-- PESTAÑA 1: INICIO (PANTALLA PRINCIPAL)     -->
+            <!-- ========================================== -->
+            <section id="view-inicio" class="view-section space-y-3.5">
+                
+                <!-- Tarjeta Destacada Verde ECOpoints -->
+                <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-eco-dark via-eco-forest to-[#387d5e] p-4 text-white shadow-soft">
+                    <!-- Ilustración decorativa de hojas -->
+                    <svg class="absolute -right-4 -bottom-4 w-36 h-36 text-eco-lime/25 pointer-events-none" viewBox="0 0 120 120" fill="currentColor">
+                        <path d="M95 15C65 15 40 35 35 65C65 70 90 45 95 15Z"/>
+                        <path d="M110 55C85 52 62 68 58 92C82 96 105 78 110 55Z"/>
+                        <path d="M68 82C52 78 36 88 32 105C48 109 64 98 68 82Z"/>
+                    </svg>
+
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-eco-soft tracking-wide">ECOpoints</span>
+                            <span class="text-[11px] bg-white/15 backdrop-blur-sm px-2 py-0.5 rounded-full text-emerald-100 font-medium">Nivel Eco-Driver</span>
+                        </div>
+                        <p class="mt-1 text-[17px] leading-snug font-normal text-white">
+                            Tienes <strong id="pointsDisplay" class="text-2xl font-extrabold tracking-tight">1.250</strong> <span class="font-semibold">ECOpoints</span> acumulados
+                        </p>
+                        <div class="mt-3 flex justify-center">
+                            <button onclick="openModal('modalCanje')" class="bg-white hover:bg-eco-soft text-eco-dark font-bold text-sm px-6 py-2 rounded-full shadow-md active:scale-95 transition cursor-pointer">
+                                Canjear beneficios
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cuadrícula 2x2 de Accesos Directos -->
+                <div class="grid grid-cols-2 gap-3">
+                    
+                    <!-- Card 1: Historial & Diagnóstico -->
+                    <button onclick="navigateTo('historial')" class="bg-white hover:bg-emerald-50/40 rounded-2xl p-3.5 shadow-card border border-gray-100 flex flex-col items-center text-center transition active:scale-[0.98] cursor-pointer group">
+                        <div class="h-14 flex items-center justify-center mb-1.5 group-hover:scale-105 transition">
+                            <svg class="w-14 h-14" viewBox="0 0 64 64" fill="none">
+                                <!-- Clipboard -->
+                                <rect x="12" y="10" width="26" height="34" rx="4" fill="#E9F5EE" stroke="#1B4332" stroke-width="2.5"/>
+                                <rect x="19" y="7" width="12" height="6" rx="2" fill="#74C69D" stroke="#1B4332" stroke-width="2"/>
+                                <path d="M18 20l2 2 4-4M18 28l2 2 4-4M18 36l2 2 4-4" stroke="#2D6A4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M27 20h6M27 28h6" stroke="#1B4332" stroke-width="2" stroke-linecap="round"/>
+                                <!-- Auto superpuesto -->
+                                <path d="M28 45h24c1.1 0 2-.9 2-2v-4c0-1.5-1-2.8-2.4-3.1l-4.6-1.1-3.2-3.5c-.8-.8-1.8-1.3-3-1.3h-8.5c-1.1 0-2 .6-2.5 1.5l-2.3 4.4c-.4.7-.5 1.5-.5 2.3V43c0 1.1.9 2 2 2z" fill="#2D6A4F" stroke="#1B4332" stroke-width="2"/>
+                                <circle cx="34" cy="45" r="3.5" fill="#fff" stroke="#1B4332" stroke-width="2"/>
+                                <circle cx="48" cy="45" r="3.5" fill="#fff" stroke="#1B4332" stroke-width="2"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-[13px] font-bold text-gray-900 leading-tight">Historial & Diagnóstico</h3>
+                        <p class="text-[11px] text-gray-500 mt-1 leading-tight">Mantenciones, filtros, frenos...</p>
+                    </button>
+
+                    <!-- Card 2: Agendar Servicio -->
+                    <button onclick="navigateTo('agendar')" class="bg-white hover:bg-emerald-50/40 rounded-2xl p-3.5 shadow-card border border-gray-100 flex flex-col items-center text-center transition active:scale-[0.98] cursor-pointer group">
+                        <div class="h-14 flex items-center justify-center mb-1.5 group-hover:scale-105 transition">
+                            <svg class="w-14 h-14" viewBox="0 0 64 64" fill="none">
+                                <!-- Calendario -->
+                                <rect x="12" y="14" width="32" height="30" rx="4" fill="#fff" stroke="#1B4332" stroke-width="2.5"/>
+                                <path d="M12 22h32" stroke="#1B4332" stroke-width="2.5"/>
+                                <path d="M20 10v6M36 10v6" stroke="#1B4332" stroke-width="2.5" stroke-linecap="round"/>
+                                <!-- Cuadritos -->
+                                <rect x="17" y="26" width="4" height="4" rx="1" fill="#2D6A4F"/>
+                                <rect x="24" y="26" width="4" height="4" rx="1" fill="#2D6A4F"/>
+                                <rect x="31" y="26" width="4" height="4" rx="1" fill="#74C69D"/>
+                                <rect x="17" y="33" width="4" height="4" rx="1" fill="#2D6A4F"/>
+                                <rect x="24" y="33" width="4" height="4" rx="1" fill="#74C69D"/>
+                                <!-- Reloj verde -->
+                                <circle cx="44" cy="41" r="10" fill="#74C69D" stroke="#1B4332" stroke-width="2.5"/>
+                                <path d="M44 36v5l3.5 2" stroke="#1B4332" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-[13px] font-bold text-gray-900 leading-tight">Agendar Servicio</h3>
+                        <p class="text-[11px] text-gray-500 mt-1 leading-tight">Mantenciones de aceite, frenos y más</p>
+                    </button>
+
+                    <!-- Card 3: Mis Servicios Activos / Trazabilidad -->
+                    <button onclick="openModal('modalTrazabilidad')" class="bg-white hover:bg-emerald-50/40 rounded-2xl p-3.5 shadow-card border border-gray-100 flex flex-col items-center text-center transition active:scale-[0.98] cursor-pointer group">
+                        <div class="w-full flex items-center justify-center gap-2 h-12 mb-1 group-hover:scale-105 transition">
+                            <!-- Mini QR SVG -->
+                            <svg class="w-10 h-10 text-gray-900 shrink-0" viewBox="0 0 36 36" fill="currentColor">
+                                <path d="M4 4h10v10H4V4zm2 2v6h6V6H6zm2 2h2v2H8V8zm14-4h10v10H22V4zm2 2v6h6V6h-6zm2 2h2v2h-2V8zM4 22h10v10H4V22zm2 2v6h6v-6H6zm2 2h2v2H8v-2zm10-10h4v4h-4v-4zm6 0h4v2h-4v-2zm-6 6h2v4h-2v-4zm4 2h6v2h-6v-2zm4 4h4v4h-4v-4zm-6 2h4v2h-4v-2z"/>
+                            </svg>
+                            <!-- Barra de progreso verde -->
+                            <div class="w-full h-3.5 bg-gray-200 rounded-full overflow-hidden p-0.5">
+                                <div class="h-full bg-eco-forest rounded-full w-3/4 transition-all duration-500"></div>
+                            </div>
+                        </div>
+                        <h3 class="text-[13px] font-bold text-gray-900 leading-tight">Mis Servicios Activos / Trazabilidad</h3>
+                        <p class="text-[11px] text-gray-500 mt-1 leading-tight">Seguir mi vehículo en el taller</p>
+                    </button>
+
+                    <!-- Card 4: Ubicación / Móvil en Rancagua -->
+                    <button onclick="openModal('modalMapa')" class="bg-white hover:bg-emerald-50/40 rounded-2xl p-3.5 shadow-card border border-gray-100 flex flex-col items-center text-center transition active:scale-[0.98] cursor-pointer group">
+                        <div class="h-12 flex items-center justify-center gap-1.5 mb-1 group-hover:scale-105 transition">
+                            <!-- Mapa con Pin -->
+                            <svg class="w-11 h-11" viewBox="0 0 48 48" fill="none">
+                                <path d="M6 14l12-4 12 4 12-4v24l-12 4-12-4-12 4V14z" fill="#E9F5EE" stroke="#1B4332" stroke-width="2" stroke-linejoin="round"/>
+                                <path d="M18 10v24M30 14v24" stroke="#74C69D" stroke-width="2"/>
+                                <path d="M24 6c-4.4 0-8 3.4-8 7.7 0 5.8 8 13.3 8 13.3s8-7.5 8-13.3C32 9.4 28.4 6 24 6z" fill="#2D6A4F" stroke="#1B4332" stroke-width="1.8"/>
+                                <circle cx="24" cy="13.5" r="2.5" fill="#fff"/>
+                            </svg>
+                            <!-- Furgoneta móvil -->
+                            <svg class="w-12 h-11" viewBox="0 0 56 44" fill="none">
+                                <path d="M6 14h28v18H6V14z" fill="#fff" stroke="#1B4332" stroke-width="2.2" stroke-linejoin="round"/>
+                                <path d="M34 19h10l5 6v7H34V19z" fill="#74C69D" stroke="#1B4332" stroke-width="2.2" stroke-linejoin="round"/>
+                                <path d="M6 25h28" stroke="#52B788" stroke-width="3"/>
+                                <circle cx="15" cy="33" r="4" fill="#fff" stroke="#1B4332" stroke-width="2.2"/>
+                                <circle cx="42" cy="33" r="4" fill="#fff" stroke="#1B4332" stroke-width="2.2"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-[13px] font-bold text-gray-900 leading-tight">Ubicación / Móvil</h3>
+                        <p class="text-[11px] font-medium text-eco-forest mt-1">en Rancagua</p>
+                    </button>
+                </div>
+
+                <!-- Botón Contacto & Soporte WhatsApp -->
+                <button onclick="openModal('modalWhatsapp')" class="w-full bg-white hover:bg-emerald-50/50 rounded-2xl py-3 px-4 shadow-card border border-gray-100 flex items-center justify-center gap-3.5 transition active:scale-[0.99] cursor-pointer">
+                    <div class="w-10 h-10 rounded-full bg-[#25D366]/15 flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6 text-[#1B4332]" viewBox="0 0 32 32" fill="none">
+                            <path d="M16 3C8.82 3 3 8.82 3 16c0 2.47.69 4.88 2 6.97L3.5 29l6.23-1.45A12.93 12.93 0 0016 29c7.18 0 13-5.82 13-13S23.18 3 16 3z" fill="#52B788" stroke="#1B4332" stroke-width="2.2" stroke-linejoin="round"/>
+                            <path d="M12.2 10.8c-.3-.6-.6-.6-.9-.6h-.8c-.3 0-.7.1-1.1.5-.4.4-1.4 1.4-1.4 3.3 0 2 1.4 3.9 1.6 4.1.2.3 2.8 4.4 6.8 6 3.3 1.3 4 1.1 4.7 1 .7-.1 2.3-.9 2.6-1.8.3-.9.3-1.7.2-1.8-.1-.2-.4-.3-.8-.5-.4-.2-2.3-1.1-2.7-1.3-.4-.1-.6-.2-.9.2-.3.4-1 1.3-1.2 1.5-.2.2-.4.3-.8.1-.4-.2-1.7-.6-3.2-2-1.2-1.1-2-2.4-2.2-2.8-.2-.4 0-.6.2-.8.2-.2.4-.4.6-.7.2-.2.3-.4.4-.7.1-.3.1-.5 0-.7-.1-.2-.8-2-1.1-2.7z" fill="#fff"/>
+                        </svg>
+                    </div>
+                    <div class="text-left">
+                        <h4 class="text-[13.5px] font-bold text-gray-900 leading-tight">Contacto & Soporte</h4>
+                        <p class="text-[12px] text-gray-600 font-medium">Asistencia directa <span class="text-eco-forest font-semibold">(+56 9 9347 5555)</span></p>
+                    </div>
+                </button>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- PESTAÑA 2: AGENDAR SERVICIO (CALENDARIO)   -->
+            <!-- ========================================== -->
+            <section id="view-agendar" class="view-section hidden space-y-3.5">
+                <div class="bg-white rounded-2xl p-4 shadow-card border border-gray-100 space-y-3.5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base font-bold text-gray-900">Agendar Servicio</h2>
+                        <span class="text-[11px] font-semibold text-eco-forest bg-eco-mint px-2.5 py-0.5 rounded-full">+50 ECOpoints</span>
+                    </div>
+
+                    <!-- Navegación del Mes -->
+                    <div class="flex items-center justify-between px-2 pt-1">
+                        <button onclick="changeMonth(-1)" class="p-1.5 rounded-lg hover:bg-gray-100 text-eco-forest transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        </button>
+                        <span id="calendarMonthLabel" class="text-sm font-bold text-gray-800">Noviembre 2026</span>
+                        <button onclick="changeMonth(1)" class="p-1.5 rounded-lg hover:bg-gray-100 text-eco-forest transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                        </button>
+                    </div>
+
+                    <!-- Cabecera Días de la Semana -->
+                    <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-gray-500">
+                        <span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sá</span><span>Do</span>
+                    </div>
+
+                    <!-- Grilla de Días Interactiva -->
+                    <div id="calendarDaysGrid" class="grid grid-cols-7 gap-1.5 text-center text-xs font-medium">
+                        <!-- Generado dinámicamente por JS -->
+                    </div>
+
+                    <!-- Selector Tipo de Servicio -->
+                    <div class="space-y-1 pt-1">
+                        <label for="selectServicio" class="block text-xs font-bold text-gray-800">Tipo de Servicio</label>
+                        <div class="relative">
+                            <select id="selectServicio" class="w-full appearance-none bg-white border border-eco-forest/40 rounded-xl px-3.5 py-2.5 text-xs font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-eco-leaf">
+                                <option value="Mantención Preventiva">Mantención Preventiva</option>
+                                <option value="Revisión Técnica">Revisión Técnica</option>
+                                <option value="Cambio de Frenos">Cambio de Frenos</option>
+                                <option value="Diagnóstico Computarizado">Diagnóstico Computarizado</option>
+                                <option value="Asistencia Móvil en Ruta">Asistencia Móvil en Ruta</option>
+                            </select>
+                            <svg class="w-4 h-4 text-eco-forest absolute right-3 top-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                    </div>
+
+                    <!-- Selector Ubicación Preferida -->
+                    <div class="space-y-1">
+                        <label for="selectUbicacion" class="block text-xs font-bold text-gray-800">Ubicación Preferida</label>
+                        <div class="relative">
+                            <select id="selectUbicacion" class="w-full appearance-none bg-white border border-eco-forest/40 rounded-xl px-3.5 py-2.5 text-xs font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-eco-leaf">
+                                <option value="Taller Rancagua Central">Taller Rancagua Central</option>
+                                <option value="Unidad Móvil">Unidad Móvil (A domicilio en Rancagua)</option>
+                                <option value="Sucursal El Teniente">Sucursal El Teniente</option>
+                            </select>
+                            <svg class="w-4 h-4 text-eco-forest absolute right-3 top-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                    </div>
+
+                    <!-- Botón Confirmar Cita -->
+                    <button onclick="confirmarCita()" class="w-full mt-2 bg-eco-forest hover:bg-eco-dark text-white font-bold text-sm py-3 rounded-xl shadow-md active:scale-[0.98] transition cursor-pointer">
+                        Confirmar Cita
+                    </button>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- PESTAÑA 3: SERVICIOS (GALERÍA & REPORTE)   -->
+            <!-- ========================================== -->
+            <section id="view-servicios" class="view-section hidden space-y-3.5">
+                
+                <!-- Acceso directo a Agendar desde Servicios -->
+                <div class="flex items-center justify-between bg-eco-mint border border-eco-leaf/30 rounded-2xl px-4 py-2.5">
+                    <div>
+                        <p class="text-xs font-bold text-eco-dark">¿Necesitas agendar una hora?</p>
+                        <p class="text-[11px] text-eco-forest">Taller central o unidad móvil</p>
+                    </div>
+                    <button onclick="navigateTo('agendar')" class="bg-eco-forest text-white text-xs font-semibold px-3.5 py-1.5 rounded-xl shadow-sm hover:bg-eco-dark transition cursor-pointer">
+                        Agendar
+                    </button>
+                </div>
+
+                <!-- Tarjeta Galería de Servicios -->
+                <div class="bg-white rounded-2xl p-4 shadow-card border border-gray-100 space-y-3">
+                    <h2 class="text-[15px] font-bold text-gray-900">Galería de Servicios</h2>
+                    
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <!-- Foto 1: Taller limpio eco -->
+                        <button onclick="openGalleryLightbox(0)" class="relative h-24 rounded-xl overflow-hidden group focus:outline-none cursor-pointer">
+                            <img src="https://images.unsplash.com/photo-1613214149922-f1809c99b414?auto=format&fit=crop&w=500&q=80" alt="Taller limpio ECOdrive" onerror="this.src='https://placehold.co/400x250/1B4332/FFFFFF?text=Taller+ECOdrive'" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent flex items-end p-2">
+                                <span class="text-[10px] text-white font-medium">Taller Central</span>
+                            </div>
+                        </button>
+
+                        <!-- Foto 2: Estación de diagnóstico / carga -->
+                        <button onclick="openGalleryLightbox(1)" class="relative h-24 rounded-xl overflow-hidden group focus:outline-none cursor-pointer">
+                            <img src="https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=500&q=80" alt="Estación de carga y diagnóstico" onerror="this.src='https://placehold.co/400x250/2D6A4F/FFFFFF?text=Carga+y+Diagnóstico'" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent flex items-end p-2">
+                                <span class="text-[10px] text-white font-medium">Carga & OBD2</span>
+                            </div>
+                        </button>
+
+                        <!-- Foto 3: Técnico con tablet -->
+                        <button onclick="openGalleryLightbox(2)" class="relative h-24 rounded-xl overflow-hidden group focus:outline-none cursor-pointer">
+                            <img src="https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=500&q=80" alt="Técnico certificado con tablet" onerror="this.src='https://placehold.co/400x250/52B788/FFFFFF?text=Técnico+Digital'" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent flex items-end p-2">
+                                <span class="text-[10px] text-white font-medium">Diagnóstico Digital</span>
+                            </div>
+                        </button>
+
+                        <!-- Foto 4: Unidad Móvil ECOdrive -->
+                        <button onclick="openGalleryLightbox(3)" class="relative h-24 rounded-xl overflow-hidden group focus:outline-none cursor-pointer bg-eco-mint flex flex-col items-center justify-center border border-eco-leaf/30">
+                            <svg class="w-20 h-14" viewBox="0 0 90 56" fill="none">
+                                <path d="M8 18h46v24H8V18z" fill="#ffffff" stroke="#1B4332" stroke-width="2.5" stroke-linejoin="round"/>
+                                <path d="M54 24h16l8 9v9H54V24z" fill="#52B788" stroke="#1B4332" stroke-width="2.5" stroke-linejoin="round"/>
+                                <path d="M8 31h46" stroke="#2D6A4F" stroke-width="6"/>
+                                <text x="14" y="27" fill="#1B4332" font-size="7" font-weight="800" font-family="Inter">ECOdrive</text>
+                                <circle cx="22" cy="43" r="6" fill="#1a1c1e" stroke="#fff" stroke-width="2"/>
+                                <circle cx="66" cy="43" r="6" fill="#1a1c1e" stroke="#fff" stroke-width="2"/>
+                            </svg>
+                            <span class="text-[10px] font-bold text-eco-dark">Unidad Móvil Eco</span>
+                        </button>
+                    </div>
+
+                    <button onclick="openGalleryLightbox(0)" class="w-full flex items-center justify-between pt-1 text-xs font-semibold text-gray-700 hover:text-eco-forest transition cursor-pointer">
+                        <span>4 Fotos Recientes</span>
+                        <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+
+                <!-- Tarjeta Reporte Visual del Cliente (Before / After) -->
+                <div class="bg-white rounded-2xl p-4 shadow-card border border-gray-100 space-y-3">
+                    <h2 class="text-[15px] font-bold text-gray-900">Reporte Visual del Cliente</h2>
+                    
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <!-- Before -->
+                        <div class="relative h-28 rounded-xl overflow-hidden border border-gray-200">
+                            <img src="https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=450&q=80" alt="Vehículo antes del servicio" onerror="this.src='https://placehold.co/300x250/374151/FFFFFF?text=Before'" class="w-full h-full object-cover brightness-75 contrast-125">
+                            <span class="absolute top-2 left-2 bg-eco-forest text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow">Before</span>
+                        </div>
+                        <!-- After -->
+                        <div class="relative h-28 rounded-xl overflow-hidden border border-gray-200">
+                            <img src="https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=450&q=80" alt="Vehículo después del servicio" onerror="this.src='https://placehold.co/300x250/2D6A4F/FFFFFF?text=After'" class="w-full h-full object-cover brightness-105">
+                            <span class="absolute top-2 left-2 bg-eco-forest text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow">After</span>
+                        </div>
+                    </div>
+
+                    <button onclick="openModal('modalReporteTecnico')" class="w-full py-2 px-4 rounded-xl border border-eco-forest text-eco-forest hover:bg-eco-mint text-xs font-bold transition cursor-pointer">
+                        Ver detalles completos
+                    </button>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- PESTAÑA 4: HISTORIAL                       -->
+            <!-- ========================================== -->
+            <section id="view-historial" class="view-section hidden space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold text-gray-900">Historial & Diagnóstico</h2>
+                    <span class="text-[11px] font-semibold text-eco-forest bg-eco-mint px-2.5 py-1 rounded-full">Patente: SJ·RT·48</span>
+                </div>
+
+                <div id="historialListContainer" class="space-y-3">
+                    <!-- Item 1 -->
+                    <div class="bg-white rounded-2xl p-3.5 shadow-card border border-gray-100 space-y-2">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-eco-leaf">En Proceso • Hoy</span>
+                                <h3 class="text-sm font-bold text-gray-900">Mantención 40.000 km + Frenos</h3>
+                            </div>
+                            <span class="text-xs font-bold text-eco-forest bg-eco-soft px-2 py-0.5 rounded-lg">+150 pts</span>
+                        </div>
+                        <p class="text-xs text-gray-600">Diagnóstico OBD2 sin fallas. Cambio de pastillas cerámicas ecológicas y aceite sintético reciclable.</p>
+                        <div class="flex items-center justify-between pt-1 border-t border-gray-100 text-[11px] text-gray-500">
+                            <span>Taller Rancagua Central</span>
+                            <button onclick="openModal('modalTrazabilidad')" class="text-eco-forest font-bold hover:underline cursor-pointer">Ver avance →</button>
+                        </div>
+                    </div>
+
+                    <!-- Item 2 -->
+                    <div class="bg-white rounded-2xl p-3.5 shadow-card border border-gray-100 space-y-2">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <span class="text-[10px] font-semibold text-gray-400">14 Agosto 2026 • 32.150 km</span>
+                                <h3 class="text-sm font-bold text-gray-900">Cambio de Filtros & Lavado Ecológico</h3>
+                            </div>
+                            <span class="text-xs font-bold text-eco-forest bg-eco-soft px-2 py-0.5 rounded-lg">+120 pts</span>
+                        </div>
+                        <p class="text-xs text-gray-600">Filtro de cabina HEPA, filtro de aire de alto flujo y lavado en seco con ahorro de 140L de agua.</p>
+                        <div class="flex items-center justify-between pt-1 border-t border-gray-100 text-[11px] text-gray-500">
+                            <span>Unidad Móvil Rancagua</span>
+                            <span class="text-emerald-700 font-semibold">✓ Certificado Eco</span>
+                        </div>
+                    </div>
+
+                    <!-- Item 3 -->
+                    <div class="bg-white rounded-2xl p-3.5 shadow-card border border-gray-100 space-y-2">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <span class="text-[10px] font-semibold text-gray-400">19 Marzo 2026 • 24.800 km</span>
+                                <h3 class="text-sm font-bold text-gray-900">Alineación, Balanceo y Batería Híbrida</h3>
+                            </div>
+                            <span class="text-xs font-bold text-eco-forest bg-eco-soft px-2 py-0.5 rounded-lg">+200 pts</span>
+                        </div>
+                        <p class="text-xs text-gray-600">Salud de celdas de batería al 98%. Rotación de neumáticos y calibración electrónica.</p>
+                        <div class="flex items-center justify-between pt-1 border-t border-gray-100 text-[11px] text-gray-500">
+                            <span>Sucursal El Teniente</span>
+                            <span class="text-emerald-700 font-semibold">✓ Certificado Eco</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- PESTAÑA 5: MI PERFIL                       -->
+            <!-- ========================================== -->
+            <section id="view-perfil" class="view-section hidden space-y-3.5">
+                <!-- Tarjeta de Usuario -->
+                <div class="bg-white rounded-2xl p-4 shadow-card border border-gray-100 flex items-center gap-3.5">
+                    <div class="w-14 h-14 rounded-full bg-gradient-to-br from-eco-dark to-eco-leaf text-white flex items-center justify-center text-lg font-extrabold shadow-sm shrink-0">
+                        CP
+                    </div>
+                    <div class="flex-1">
+                        <h2 class="text-base font-bold text-gray-900">Clemente Peña</h2>
+                        <p class="text-xs text-gray-500">clemente.pena@ecodrive.cl</p>
+                        <div class="mt-1.5 flex items-center gap-2">
+                            <span class="text-[10px] font-bold bg-eco-soft text-eco-dark px-2 py-0.5 rounded-full">Cliente Eco-Pro</span>
+                            <span class="text-[10px] text-gray-500">Rancagua, Chile</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vehículo Registrado -->
+                <div class="bg-white rounded-2xl p-4 shadow-card border border-gray-100 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400">Mi Vehículo Registrado</h3>
+                        <span class="text-[11px] font-semibold text-eco-forest">Activo</span>
+                    </div>
+                    <div class="flex items-center justify-between bg-eco-bg p-3 rounded-xl">
+                        <div>
+                            <p class="text-sm font-bold text-gray-900">Toyota RAV4 Hybrid</p>
+                            <p class="text-xs text-gray-500">Año 2024 • Patente SJ·RT·48</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xs font-bold text-eco-dark">40.120 km</p>
+                            <p class="text-[10px] text-eco-leaf font-semibold">Batería 98%</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resumen de Impacto Ambiental -->
+                <div class="bg-gradient-to-br from-eco-dark to-eco-forest rounded-2xl p-4 text-white shadow-soft space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold">Tu Impacto Ambiental</h3>
+                        <span class="text-xs bg-white/15 px-2.5 py-0.5 rounded-full">2026</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-white/10 rounded-xl p-2.5">
+                            <p class="text-lg font-extrabold text-eco-lime">184 kg</p>
+                            <p class="text-[10px] text-emerald-100 leading-tight mt-0.5">CO₂ evitado</p>
+                        </div>
+                        <div class="bg-white/10 rounded-xl p-2.5">
+                            <p class="text-lg font-extrabold text-eco-lime">16 L</p>
+                            <p class="text-[10px] text-emerald-100 leading-tight mt-0.5">Aceite reciclado</p>
+                        </div>
+                        <div class="bg-white/10 rounded-xl p-2.5">
+                            <p class="text-lg font-extrabold text-eco-lime">420 L</p>
+                            <p class="text-[10px] text-emerald-100 leading-tight mt-0.5">Agua ahorrada</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botón Reiniciar Demo para la Presentación -->
+                <button onclick="resetDemo()" class="w-full bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 border border-gray-200 rounded-xl py-2.5 text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    Reiniciar valores de demostración
+                </button>
+            </section>
+
+        </main>
+
+        <!-- 2. NAVEGACIÓN INFERIOR FIJA + ESLOGAN EN LA BASE -->
+        <footer class="bg-white border-t border-gray-200/80 pt-2 pb-3 px-4 shrink-0 z-20">
+            <nav class="grid grid-cols-4 gap-1">
+                <!-- Tab Inicio -->
+                <button onclick="navigateTo('inicio')" id="nav-inicio" class="nav-btn flex flex-col items-center justify-center py-1 text-eco-dark transition cursor-pointer">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 101.06-1.06l-8.689-8.69a2.25 2.25 0 00-3.182 0l-8.69 8.69a.75.75 0 001.061 1.06l8.69-8.69z"/>
+                        <path d="M12 5.432l8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 01-.75-.75v-4.5a.75.75 0 00-.75-.75h-3a.75.75 0 00-.75.75V21a.75.75 0 01-.75.75H5.625a1.875 1.875 0 01-1.875-1.875v-6.198a2.29 2.29 0 00.091-.086L12 5.43z"/>
+                    </svg>
+                    <span class="text-[11px] font-bold mt-0.5">Inicio</span>
+                </button>
+
+                <!-- Tab Servicios -->
+                <button onclick="navigateTo('servicios')" id="nav-servicios" class="nav-btn flex flex-col items-center justify-center py-1 text-gray-500 hover:text-eco-forest transition cursor-pointer">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z"/>
+                    </svg>
+                    <span class="text-[11px] font-medium mt-0.5">Servicios</span>
+                </button>
+
+                <!-- Tab Historial -->
+                <button onclick="navigateTo('historial')" id="nav-historial" class="nav-btn flex flex-col items-center justify-center py-1 text-gray-500 hover:text-eco-forest transition cursor-pointer">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span class="text-[11px] font-medium mt-0.5">Historial</span>
+                </button>
+
+                <!-- Tab Mi Perfil -->
+                <button onclick="navigateTo('perfil')" id="nav-perfil" class="nav-btn flex flex-col items-center justify-center py-1 text-gray-500 hover:text-eco-forest transition cursor-pointer">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+                    </svg>
+                    <span class="text-[11px] font-medium mt-0.5">Mi Perfil</span>
+                </button>
+            </nav>
+
+            <!-- Eslogan oficial en la base -->
+            <p class="text-center text-[11.5px] font-medium text-gray-700 mt-2 tracking-tight">
+                Movemos tu mundo, cuidamos el planeta.
+            </p>
+            <!-- Indicador Home Bar de iOS -->
+            <div class="w-28 h-1 bg-gray-800/80 rounded-full mx-auto mt-2"></div>
+        </footer>
+
+        <!-- ========================================================== -->
+        <!-- MODALES INTERACTIVOS DENTRO DEL TELÉFONO                   -->
+        <!-- ========================================================== -->
+
+        <!-- 1. MODAL CANJEAR BENEFICIOS (ECOPOINTS) -->
+        <div id="modalCanje" class="hidden absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end justify-center p-3">
+            <div class="bg-white w-full rounded-3xl p-5 shadow-2xl space-y-4 view-section">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-base font-bold text-gray-900">Canjear ECOpoints</h3>
+                        <p class="text-xs text-gray-500">Saldo disponible: <strong id="modalPointsBalance" class="text-eco-forest">1.250 pts</strong></p>
+                    </div>
+                    <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <div class="space-y-2.5">
+                    <!-- Beneficio 1 -->
+                    <div class="flex items-center justify-between p-3 rounded-2xl border border-gray-100 bg-eco-bg">
+                        <div>
+                            <p class="text-xs font-bold text-gray-900">Lavado Ecológico en Seco</p>
+                            <p class="text-[11px] text-gray-500">Ahorra 140L de agua • 100% Dcto.</p>
+                        </div>
+                        <button onclick="redeemReward(300, 'Lavado Ecológico en Seco')" class="bg-eco-forest hover:bg-eco-dark text-white text-xs font-bold px-3 py-1.5 rounded-xl transition cursor-pointer">
+                            300 pts
+                        </button>
+                    </div>
+
+                    <!-- Beneficio 2 -->
+                    <div class="flex items-center justify-between p-3 rounded-2xl border border-gray-100 bg-eco-bg">
+                        <div>
+                            <p class="text-xs font-bold text-gray-900">30% Dcto. Cambio de Aceite</p>
+                            <p class="text-[11px] text-gray-500">Aceite sintético eco-certificado</p>
+                        </div>
+                        <button onclick="redeemReward(500, '30% Dcto. Cambio de Aceite')" class="bg-eco-forest hover:bg-eco-dark text-white text-xs font-bold px-3 py-1.5 rounded-xl transition cursor-pointer">
+                            500 pts
+                        </button>
+                    </div>
+
+                    <!-- Beneficio 3 -->
+                    <div class="flex items-center justify-between p-3 rounded-2xl border border-gray-100 bg-eco-bg">
+                        <div>
+                            <p class="text-xs font-bold text-gray-900">Revisión Completa de Frenos</p>
+                            <p class="text-[11px] text-gray-500">Incluye escáner OBD2 preventivo</p>
+                        </div>
+                        <button onclick="redeemReward(750, 'Revisión Completa de Frenos')" class="bg-eco-forest hover:bg-eco-dark text-white text-xs font-bold px-3 py-1.5 rounded-xl transition cursor-pointer">
+                            750 pts
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. MODAL MIS SERVICIOS ACTIVOS / TRAZABILIDAD QR -->
+        <div id="modalTrazabilidad" class="hidden absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end justify-center p-3">
+            <div class="bg-white w-full rounded-3xl p-5 shadow-2xl space-y-4 view-section">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-eco-leaf">Orden #ECO-8842</span>
+                        <h3 class="text-base font-bold text-gray-900">Trazabilidad en Taller</h3>
+                    </div>
+                    <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <!-- Tarjeta QR y Vehículo -->
+                <div class="bg-eco-bg rounded-2xl p-3 flex items-center gap-3.5 border border-eco-leaf/20">
+                    <div class="bg-white p-2 rounded-xl shadow-xs shrink-0">
+                        <svg class="w-14 h-14 text-eco-dark" viewBox="0 0 36 36" fill="currentColor">
+                            <path d="M4 4h10v10H4V4zm2 2v6h6V6H6zm2 2h2v2H8V8zm14-4h10v10H22V4zm2 2v6h6V6h-6zm2 2h2v2h-2V8zM4 22h10v10H4V22zm2 2v6h6v-6H6zm2 2h2v2H8v-2zm10-10h4v4h-4v-4zm6 0h4v2h-4v-2zm-6 6h2v4h-2v-4zm4 2h6v2h-6v-2zm4 4h4v4h-4v-4zm-6 2h4v2h-4v-2z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-gray-900">Toyota RAV4 Hybrid • SJ·RT·48</p>
+                        <p class="text-[11px] text-gray-600 mt-0.5">Técnico asignado: <strong>Matías Rojas</strong></p>
+                        <p class="text-[11px] text-eco-forest font-semibold mt-0.5">Entrega estimada: Hoy 18:30 hrs</p>
+                    </div>
+                </div>
+
+                <!-- Línea de tiempo de etapas -->
+                <div class="space-y-2.5 pl-2">
+                    <div class="flex items-center gap-3">
+                        <div class="w-6 h-6 rounded-full bg-eco-forest text-white flex items-center justify-center text-xs font-bold">✓</div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-900">1. Recepción & Checklist Digital</p>
+                            <p class="text-[10px] text-gray-500">Completado • 09:15 hrs</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="w-6 h-6 rounded-full bg-eco-forest text-white flex items-center justify-center text-xs font-bold">✓</div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-900">2. Diagnóstico Computarizado OBD2</p>
+                            <p class="text-[10px] text-gray-500">Completado • 10:40 hrs</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="w-6 h-6 rounded-full bg-eco-leaf text-white flex items-center justify-center text-xs font-bold animate-pulse">3</div>
+                        <div>
+                            <p class="text-xs font-bold text-eco-dark">3. En Reparación (Cambio Frenos Eco)</p>
+                            <p class="text-[10px] text-eco-forest font-semibold">En progreso (75%) • Box 04</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 opacity-50">
+                        <div class="w-6 h-6 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center text-xs font-bold">4</div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-700">4. Listo para Entrega & Lavado Eco</p>
+                            <p class="text-[10px] text-gray-500">Pendiente</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. MODAL MAPA INTERACTIVO EN RANCAGUA -->
+        <div id="modalMapa" class="hidden absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end justify-center p-3">
+            <div class="bg-white w-full rounded-3xl p-5 shadow-2xl space-y-3.5 view-section">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-base font-bold text-gray-900">Red ECOdrive Rancagua</h3>
+                        <p class="text-xs text-gray-500">Talleres fijos y Unidad Móvil en vivo</p>
+                    </div>
+                    <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <!-- Mapa Vectorial Simulado de Rancagua -->
+                <div class="relative w-full h-44 bg-[#e6f0ea] rounded-2xl overflow-hidden border border-eco-leaf/30">
+                    <svg class="w-full h-full" viewBox="0 0 320 180" fill="none">
+                        <!-- Calles principales de Rancagua -->
+                        <path d="M0 90h320M160 0v180M40 20l240 140M280 20L60 160" stroke="#ffffff" stroke-width="6"/>
+                        <path d="M0 45h320M0 135h320M85 0v180M235 0v180" stroke="#ffffff" stroke-width="3"/>
+                        <!-- Áreas verdes -->
+                        <rect x="95" y="52" width="55" height="30" rx="6" fill="#cde5d6"/>
+                        <rect x="175" y="100" width="50" height="28" rx="6" fill="#cde5d6"/>
+                        <!-- Etiquetas -->
+                        <text x="12" y="85" fill="#6b7280" font-size="8" font-weight="600">Av. Libertador B. O'Higgins</text>
+                        <text x="166" y="18" fill="#6b7280" font-size="8" font-weight="600">Ruta 5 Sur</text>
+                    </svg>
+
+                    <!-- Pin 1: Taller Rancagua Central -->
+                    <button onclick="selectMapLocation('Taller Rancagua Central', 'Av. Miguel Ramírez 1420 • Abierto hasta 19:30')" class="absolute top-8 left-16 flex flex-col items-center group cursor-pointer">
+                        <span class="bg-eco-dark text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow mb-0.5">Taller Central</span>
+                        <div class="w-4 h-4 bg-eco-dark border-2 border-white rounded-full shadow"></div>
+                    </button>
+
+                    <!-- Pin 2: Sucursal El Teniente -->
+                    <button onclick="selectMapLocation('Sucursal El Teniente', 'Av. Carretera El Cobre Km 3 • Atención Express')" class="absolute bottom-7 right-10 flex flex-col items-center group cursor-pointer">
+                        <span class="bg-eco-forest text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow mb-0.5">Suc. El Teniente</span>
+                        <div class="w-4 h-4 bg-eco-forest border-2 border-white rounded-full shadow"></div>
+                    </button>
+
+                    <!-- Pin 3: Unidad Móvil en Vivo -->
+                    <button onclick="selectMapLocation('Unidad Móvil ECOdrive #02', 'En ruta Sector Machalí / Rancagua • Llegada en 15 min')" class="absolute top-16 right-24 flex flex-col items-center cursor-pointer">
+                        <span class="bg-emerald-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow mb-0.5">🚐 Móvil En Vivo</span>
+                        <div class="w-4 h-4 bg-emerald-500 border-2 border-white rounded-full radar-dot"></div>
+                    </button>
+                </div>
+
+                <!-- Info de punto seleccionado -->
+                <div id="mapSelectedInfo" class="bg-eco-bg p-3 rounded-xl border border-gray-200/80 flex items-center justify-between">
+                    <div>
+                        <p id="mapLocTitle" class="text-xs font-bold text-gray-900">Unidad Móvil ECOdrive #02</p>
+                        <p id="mapLocDesc" class="text-[11px] text-gray-600">En ruta Sector Machalí / Rancagua • Llegada en 15 min</p>
+                    </div>
+                    <button onclick="closeAllModals(); navigateTo('agendar');" class="bg-eco-forest text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0 cursor-pointer">
+                        Pedir aquí
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. MODAL REPORTE TÉCNICO DETALLADO (AFTER / BEFORE) -->
+        <div id="modalReporteTecnico" class="hidden absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end justify-center p-3">
+            <div class="bg-white w-full rounded-3xl p-5 shadow-2xl space-y-3.5 view-section">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-bold text-gray-900">Informe Técnico ECOdrive</h3>
+                    <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <div class="space-y-2 text-xs text-gray-700">
+                    <div class="p-2.5 bg-eco-mint rounded-xl flex items-center justify-between">
+                        <span class="font-semibold text-eco-dark">✔ Descontaminación & Sellado Cerámico</span>
+                        <span class="font-bold text-eco-forest">100%</span>
+                    </div>
+                    <div class="p-2.5 bg-eco-mint rounded-xl flex items-center justify-between">
+                        <span class="font-semibold text-eco-dark">✔ Productos Biodegradables Sin Agua</span>
+                        <span class="font-bold text-eco-forest">Certificado</span>
+                    </div>
+                    <div class="p-2.5 bg-eco-mint rounded-xl flex items-center justify-between">
+                        <span class="font-semibold text-eco-dark">✔ Inspección Visual de Carrocería</span>
+                        <span class="font-bold text-eco-forest">Aprobado</span>
+                    </div>
+                </div>
+                <p class="text-[11px] text-gray-500">Evidencia fotográfica verificada por supervisor de calidad en Taller Rancagua Central.</p>
+            </div>
+        </div>
+
+        <!-- 5. MODAL NOTIFICACIONES -->
+        <div id="modalNotificaciones" class="hidden absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-start justify-center p-3 pt-16">
+            <div class="bg-white w-full rounded-3xl p-4 shadow-2xl space-y-3 view-section">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-gray-900">Notificaciones</h3>
+                    <button onclick="closeAllModals()" class="p-1 rounded-full bg-gray-100 text-gray-600 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <div class="space-y-2 text-xs">
+                    <div class="p-2.5 rounded-xl bg-eco-mint border-l-4 border-eco-forest">
+                        <p class="font-bold text-eco-dark">Tu vehículo avanzó a etapa de reparación</p>
+                        <p class="text-gray-600 text-[11px] mt-0.5">Instalación de frenos cerámicos ecológicos en curso.</p>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-gray-50 border-l-4 border-eco-leaf">
+                        <p class="font-bold text-gray-800">¡Sumaste +150 ECOpoints!</p>
+                        <p class="text-gray-600 text-[11px] mt-0.5">Por elegir repuestos reciclables en tu mantención.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. MODAL WHATSAPP / ASISTENCIA DIRECTA -->
+        <div id="modalWhatsapp" class="hidden absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end justify-center p-3">
+            <div class="bg-white w-full rounded-3xl p-5 shadow-2xl space-y-3.5 view-section">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                        <h3 class="text-sm font-bold text-gray-900">Asistencia Directa ECOdrive</h3>
+                    </div>
+                    <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-100 text-gray-600 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <div class="bg-[#e7f8ed] p-3 rounded-2xl text-xs text-gray-800 space-y-1">
+                    <p class="font-bold text-eco-dark">Ejecutiva Camila Morales • En línea</p>
+                    <p>"Hola Clemente, ¿necesitas asistencia en ruta en Rancagua o consultar el estado de tu RAV4 Hybrid?"</p>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="triggerToast('Conectando chat WhatsApp (+56 9 9347 5555)...'); closeAllModals();" class="bg-eco-forest text-white text-xs font-bold py-2.5 rounded-xl hover:bg-eco-dark transition cursor-pointer">
+                        Abrir WhatsApp
+                    </button>
+                    <button onclick="triggerToast('Solicitando Unidad Móvil de emergencia...'); closeAllModals();" class="bg-eco-mint text-eco-dark border border-eco-forest/30 text-xs font-bold py-2.5 rounded-xl hover:bg-eco-soft transition cursor-pointer">
+                        Pedir Auxilio Móvil
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. MODAL CONFIRMACIÓN DE CITA ANIMADA -->
+        <div id="modalConfirmacionCita" class="hidden absolute inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-5">
+            <div class="bg-white w-full rounded-3xl p-6 text-center shadow-2xl space-y-3.5 view-section">
+                <div class="w-16 h-16 rounded-full bg-eco-soft text-eco-forest mx-auto flex items-center justify-center shadow-inner">
+                    <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-eco-leaf">+50 ECOpoints Ganados</span>
+                    <h3 class="text-lg font-extrabold text-gray-900 mt-0.5">¡Cita Confirmada!</h3>
+                </div>
+                <div id="citaResumenBox" class="bg-eco-bg rounded-2xl p-3 text-xs text-gray-700 space-y-1 border border-gray-100">
+                    <!-- Rellenado dinámicamente -->
+                </div>
+                <button onclick="closeAllModals(); navigateTo('inicio');" class="w-full bg-eco-forest hover:bg-eco-dark text-white font-bold text-xs py-3 rounded-xl transition cursor-pointer">
+                    Volver al Inicio
+                </button>
+            </div>
+        </div>
+
+        <!-- 8. LIGHTBOX GALERÍA DE FOTOS -->
+        <div id="modalLightbox" class="hidden absolute inset-0 z-50 bg-black/85 flex flex-col items-center justify-center p-4">
+            <button onclick="closeAllModals()" class="self-end mb-2 p-2 rounded-full bg-white/20 text-white hover:bg-white/30 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <img id="lightboxImg" src="" alt="Vista previa" class="w-full h-60 object-cover rounded-2xl shadow-lg">
+            <p id="lightboxCaption" class="text-white text-xs font-semibold mt-3 text-center"></p>
+        </div>
+
+        <!-- NOTIFICACIÓN TOAST INTERNA -->
+        <div id="toastNotification" class="hidden absolute top-16 left-4 right-4 z-50 bg-eco-dark text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between view-section">
+            <span id="toastMessage">Acción completada</span>
+            <span class="text-eco-lime font-bold">✓</span>
+        </div>
+
+    </div>
+
+    <script>
+        // Estado global de la aplicación para la presentación
+        let state = {
+            ecoPoints: 1250,
+            currentView: 'inicio',
+            isFullscreen: false,
+            selectedDay: 24,
+            currentMonthIndex: 0 // 0 = Noviembre 2026, 1 = Diciembre 2026
+        };
+
+        const monthsData = [
+            {
+                name: 'Noviembre 2026',
+                daysOffset: 6, // Nov 1, 2026 es Domingo (6 espacios desde Lunes)
+                totalDays: 30,
+                availableDays: [3, 4, 5, 10, 12, 17, 18, 19, 24, 25, 26, 27]
+            },
+            {
+                name: 'Diciembre 2026',
+                daysOffset: 1, // Dic 1, 2026 es Martes
+                totalDays: 31,
+                availableDays: [2, 3, 4, 9, 10, 15, 16, 17, 22, 23, 29, 30]
+            }
+        ];
+
+        const galleryItems = [
+            {
+                src: 'https://images.unsplash.com/photo-1613214149922-f1809c99b414?auto=format&fit=crop&w=800&q=85',
+                caption: 'Taller Rancagua Central: Boxes libres de emisiones y gestión de residuos certificados.'
+            },
+            {
+                src: 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=800&q=85',
+                caption: 'Estación de Carga Rápida y Diagnóstico Híbrido/Eléctrico de última generación.'
+            },
+            {
+                src: 'https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=800&q=85',
+                caption: 'Trazabilidad Digital: Cada técnico reporta en tiempo real mediante tablet.'
+            },
+            {
+                src: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=800&q=85',
+                caption: 'Unidad Móvil ECOdrive: Atención preventiva directamente en tu hogar u oficina en Rancagua.'
+            }
+        ];
+
+        // Navegación entre vistas principales
+        function navigateTo(viewName) {
+            state.currentView = viewName;
+            
+            // Ocultar todas las secciones
+            document.querySelectorAll('.view-section').forEach(sec => {
+                if (sec.id && sec.id.startsWith('view-')) {
+                    sec.classList.add('hidden');
+                }
+            });
+
+            // Mostrar la sección activa
+            const target = document.getElementById(`view-${viewName}`);
+            if (target) {
+                target.classList.remove('hidden');
+            }
+
+            // Actualizar estilos de navegación inferior
+            const navMap = {
+                'inicio': 'nav-inicio',
+                'servicios': 'nav-servicios',
+                'agendar': 'nav-servicios',
+                'historial': 'nav-historial',
+                'perfil': 'nav-perfil'
+            };
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-eco-dark', 'font-bold');
+                btn.classList.add('text-gray-500');
+                const label = btn.querySelector('span');
+                if (label) label.classList.replace('font-bold', 'font-medium');
+            });
+
+            const activeBtn = document.getElementById(navMap[viewName]);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-gray-500');
+                activeBtn.classList.add('text-eco-dark');
+                const label = activeBtn.querySelector('span');
+                if (label) label.classList.replace('font-medium', 'font-bold');
+            }
+
+            // Mostrar píldora de estado en vistas secundarias
+            const pill = document.getElementById('headerStepPill');
+            if (viewName === 'inicio') {
+                pill.classList.add('hidden');
+            } else {
+                pill.classList.remove('hidden');
+            }
+
+            // Scroll arriba suave
+            document.getElementById('mainContent').scrollTop = 0;
+        }
+
+        // Renderizar Calendario Interactivo
+        function renderCalendar() {
+            const month = monthsData[state.currentMonthIndex];
+            document.getElementById('calendarMonthLabel').textContent = month.name;
+            const grid = document.getElementById('calendarDaysGrid');
+            grid.innerHTML = '';
+
+            // Días vacíos del mes anterior
+            for (let i = 0; i < month.daysOffset; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'py-1.5 text-gray-300 text-[11px]';
+                emptyCell.textContent = 31 - month.daysOffset + i + 1;
+                grid.appendChild(emptyCell);
+            }
+
+            // Días del mes actual
+            for (let day = 1; day <= month.totalDays; day++) {
+                const isAvailable = month.availableDays.includes(day);
+                const isSelected = state.selectedDay === day;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = day;
+
+                if (isSelected) {
+                    btn.className = 'py-1.5 rounded-lg bg-eco-forest text-white font-bold shadow-sm transition cursor-pointer';
+                } else if (isAvailable) {
+                    btn.className = 'py-1.5 rounded-lg bg-eco-soft text-eco-dark font-semibold hover:bg-eco-lime/60 transition cursor-pointer';
+                } else {
+                    btn.className = 'py-1.5 rounded-lg text-gray-600 hover:bg-gray-100 transition cursor-pointer';
+                }
+
+                btn.onclick = () => {
+                    state.selectedDay = day;
+                    renderCalendar();
+                };
+
+                grid.appendChild(btn);
+            }
+        }
+
+        function changeMonth(delta) {
+            state.currentMonthIndex = (state.currentMonthIndex + delta + monthsData.length) % monthsData.length;
+            state.selectedDay = monthsData[state.currentMonthIndex].availableDays[0];
+            renderCalendar();
+        }
+
+        // Confirmar Cita y sumar +50 ECOpoints
+        function confirmarCita() {
+            const servicio = document.getElementById('selectServicio').value;
+            const ubicacion = document.getElementById('selectUbicacion').value;
+            const mes = monthsData[state.currentMonthIndex].name;
+            const fechaTexto = `${state.selectedDay} de ${mes}`;
+
+            // Sumar puntos
+            updatePoints(state.ecoPoints + 50);
+
+            // Agregar al historial
+            const historialContainer = document.getElementById('historialListContainer');
+            const newCard = document.createElement('div');
+            newCard.className = 'bg-white rounded-2xl p-3.5 shadow-card border-2 border-eco-leaf/50 space-y-1.5';
+            newCard.innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-eco-forest">Nueva Reserva • ${fechaTexto}</span>
+                        <h3 class="text-sm font-bold text-gray-900">${servicio}</h3>
+                    </div>
+                    <span class="text-xs font-bold text-eco-forest bg-eco-soft px-2 py-0.5 rounded-lg">+50 pts</span>
+                </div>
+                <p class="text-xs text-gray-600">Ubicación agendada: <strong>${ubicacion}</strong></p>
+            `;
+            historialContainer.prepend(newCard);
+
+            // Mostrar modal de confirmación
+            document.getElementById('citaResumenBox').innerHTML = `
+                <p><strong>Servicio:</strong> ${servicio}</p>
+                <p><strong>Fecha:</strong> ${fechaTexto} • 10:00 hrs</p>
+                <p><strong>Lugar:</strong> ${ubicacion}</p>
+            `;
+            openModal('modalConfirmacionCita');
+        }
+
+        // Canjear beneficios ECOpoints
+        function redeemReward(cost, rewardName) {
+            if (state.ecoPoints < cost) {
+                triggerToast('No tienes suficientes ECOpoints para este beneficio');
+                return;
+            }
+            updatePoints(state.ecoPoints - cost);
+            closeAllModals();
+            triggerToast(`¡Canjeado! Código QR enviado: ${rewardName}`);
+        }
+
+        function updatePoints(newAmount) {
+            state.ecoPoints = newAmount;
+            const formatted = newAmount.toLocaleString('es-CL');
+            document.getElementById('pointsDisplay').textContent = formatted;
+            document.getElementById('modalPointsBalance').textContent = `${formatted} pts`;
+        }
+
+        // Selección de pin en el mapa de Rancagua
+        function selectMapLocation(title, desc) {
+            document.getElementById('mapLocTitle').textContent = title;
+            document.getElementById('mapLocDesc').textContent = desc;
+        }
+
+        // Lightbox de galería
+        function openGalleryLightbox(index) {
+            const item = galleryItems[index];
+            document.getElementById('lightboxImg').src = item.src;
+            document.getElementById('lightboxCaption').textContent = item.caption;
+            openModal('modalLightbox');
+        }
+
+        // Manejo de modales
+        function openModal(modalId) {
+            closeAllModals();
+            const modal = document.getElementById(modalId);
+            if (modal) modal.classList.remove('hidden');
+            if (modalId === 'modalNotificaciones') {
+                document.getElementById('notifBadge').classList.add('hidden');
+            }
+        }
+
+        function closeAllModals() {
+            const modals = [
+                'modalCanje', 'modalTrazabilidad', 'modalMapa',
+                'modalReporteTecnico', 'modalNotificaciones',
+                'modalWhatsapp', 'modalConfirmacionCita', 'modalLightbox'
+            ];
+            modals.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+        }
+
+        // Toast notification interna (sin alert)
+        let toastTimeout;
+        function triggerToast(message) {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3400);
+        }
+
+        // Alternar entre Marco Móvil (Presentación) y Pantalla Completa
+        function toggleDisplayMode() {
+            state.isFullscreen = !state.isFullscreen;
+            const frame = document.getElementById('phoneFrame');
+            const notch = document.getElementById('phoneNotchBar');
+            const label = document.getElementById('textToggleMode');
+
+            if (state.isFullscreen) {
+                frame.classList.remove('presentation-mode', 'shadow-phone');
+                frame.classList.add('fullscreen-mode');
+                notch.classList.add('hidden');
+                label.textContent = 'Marco Móvil';
+            } else {
+                frame.classList.remove('fullscreen-mode');
+                frame.classList.add('presentation-mode', 'shadow-phone');
+                notch.classList.remove('hidden');
+                label.textContent = 'Pantalla Completa';
+            }
+        }
+
+        // Reiniciar demo para presentación
+        function resetDemo() {
+            updatePoints(1250);
+            state.currentMonthIndex = 0;
+            state.selectedDay = 24;
+            renderCalendar();
+            document.getElementById('notifBadge').classList.remove('hidden');
+            navigateTo('inicio');
+            triggerToast('Demo reiniciada a 1.250 ECOpoints');
+        }
+
+        // Inicialización
+        window.addEventListener('DOMContentLoaded', () => {
+            renderCalendar();
+            // Si se abre desde un dispositivo móvil real, activar modo nativo automáticamente
+            if (window.innerWidth <= 768) {
+                state.isFullscreen = true;
+            }
+        });
+    </script>
+</body>
+</html>
